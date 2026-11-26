@@ -197,14 +197,15 @@ export default function App() {
     if (!emailUsuario) return '';
     const emailLower = emailUsuario.toLowerCase();
     if (emailLower === 'brian.moreira@full-assistance.net') return 'BRIAN MOREIRA';
-    if (emailLower === 'rafaelor@alianzaseguros.com') return 'RAFAEL ROBERTO ORDOÑEZ RAMALLO'; // <-- Pon aquí el correo real de él
+    if (emailLower === 'rafaelor@alianzaseguros.com') return 'RAFAEL ROBERTO ORDOÑEZ RAMALLO'; 
+     if (emailLower === 'cristinam@alianzaseguros.com') return 'MARIA CRISTINA MENDOZA BURGOS';
     return 'GUILLERMO ILLESCAS'; 
   };
 
-  const puedeVerDashboard = (emailUsuario) => {
+    const puedeVerDashboard = (emailUsuario) => {
     if (!emailUsuario) return false;
     const emailLower = emailUsuario.toLowerCase();
-    return emailLower === 'mrjosguille@gmail.com' || emailLower === 'jefa@alianza.com';
+    return emailLower === 'guillermoim@alianzaseguros.com' || emailLower === 'cristinam@alianzaseguros.com';
   };
 
   useEffect(() => {
@@ -1145,7 +1146,7 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
             
             <div style={{ ...styles.card, display: 'flex', alignItems: 'center', gap: '30px', flexWrap: 'wrap' }}>
               <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: '#005b96', display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'white', fontSize: '36px', fontWeight: 'bold' }}>
-                {nuevaInspeccion.perito === 'BRIAN MOREIRA' ? 'BM' : 'GI'}
+                                {nuevaInspeccion.perito === 'BRIAN MOREIRA' ? 'BM' : nuevaInspeccion.perito === 'RAFAEL ROBERTO ORDOÑEZ RAMALLO' ? 'RO' : nuevaInspeccion.perito === 'MARIA CRISTINA MENDOZA BURGOS' ? 'CM' : 'GI'}
               </div>
               
               <div style={{ flex: 1, minWidth: '250px' }}>
@@ -1966,7 +1967,7 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
       )}
             {/* NUEVO MODAL DE ZOOM PARA FOTOS */}
       {fotoSeleccionada && (
-        <div style={{...styles.visorModal, zIndex: 3000}} onClick={() => setFotoSeleccionada(null)}>
+        <div style={{...styles.visorModal, zIndex: 3000}} onClick={() => setFotoSeleccionada(null)}>  
           <div style={styles.visorContenido} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
               <h3 style={{ margin: 0, color: '#004b7a' }}>Visor de Foto</h3>
