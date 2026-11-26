@@ -5,7 +5,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { FaCarCrash, FaHistory, FaPlus, FaTrash, FaCheckCircle, FaClipboardList, FaArrowLeft, FaFilePdf, FaCamera, FaTools, FaSearch, FaSave, FaSyncAlt, FaChartBar, FaSignOutAlt, FaKey, FaFileAlt, FaMagic, FaCar, FaUserTie, FaTimes, FaEye } from 'react-icons/fa'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
-
+import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import logoAlianza from './logo.png'
 import firmaGuillermo from './firma_guillermo.png'
 import firmaCompanero from './firma_companero.png'
@@ -96,7 +96,10 @@ export default function App() {
   const [invDatos, setInvDatos] = useState({ 
     placa: '', fecha: new Date().toISOString().split('T')[0], marca: '', modelo: '', tipo: '', motor: '', chasis: '', color: '', kilometraje: '', combustible: '', transmision: '' 
   });
-  
+    // ESTADO PARA EL VISOR DE FOTOS CON ZOOM
+  const [fotoSeleccionada, setFotoSeleccionada] = useState(null);
+    const [galeriaFotos, setGaleriaFotos] = useState(null);
+
   const [invExterior, setInvExterior] = useState({
     parabrisas: { tiene: '', estado: '', cantidad: '' },
     emblemas: { tiene: '', estado: '', cantidad: '' },
@@ -190,10 +193,11 @@ export default function App() {
   }, []);
 
   // --- LÓGICA DE LOGIN ---
-  const asignarPerito = (emailUsuario) => {
+    const asignarPerito = (emailUsuario) => {
     if (!emailUsuario) return '';
     const emailLower = emailUsuario.toLowerCase();
     if (emailLower === 'brian.moreira@full-assistance.net') return 'BRIAN MOREIRA';
+    if (emailLower === 'rafaelor@alianzaseguros.com') return 'RAFAEL ROBERTO ORDOÑEZ RAMALLO'; // <-- Pon aquí el correo real de él
     return 'GUILLERMO ILLESCAS'; 
   };
 
@@ -518,8 +522,8 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
       modelo: nuevaInspeccion.modelo, 
       tipoVehiculo: nuevaInspeccion.tipoVehiculo,
       observaciones_generales: nuevaInspeccion.observaciones_generales, 
-      repuestos: nuevaInspeccion.repuestos, 
-      manoObra: nuevaInspeccion.manoObra, 
+            repuestos: JSON.stringify(nuevaInspeccion.repuestos), 
+      manoObra: JSON.stringify(nuevaInspeccion.manoObra), 
       descuentoGlobalManoObra: nuevaInspeccion.descuentoGlobalManoObra === '' ? null : Number(nuevaInspeccion.descuentoGlobalManoObra),
       fotos: fotosSubidas, 
       perito: nuevaInspeccion.perito,
@@ -698,8 +702,9 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
       let firmaY = finalY + 55 + (splitObs.length * 5) + 10; 
       if (firmaY > 250) firmaY = 250;
       
-      let firmaImgSrc = firmaGuillermo; 
+           let firmaImgSrc = firmaGuillermo; 
       if (datos.perito === 'BRIAN MOREIRA') firmaImgSrc = firmaCompanero;
+      if (datos.perito === 'RAFAEL ROBERTO ORDOÑEZ RAMALLO') firmaImgSrc = firmaCompanero; // Usa la misma firma de Brian por ahora, o pon una nueva
 
       const imgFirma = new Image(); imgFirma.src = firmaImgSrc; 
       await new Promise((resolve) => {
@@ -851,8 +856,9 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
       currentY = pageHeight - 35;
     }
     
-    let firmaImgSrc = firmaGuillermo; 
+        let firmaImgSrc = firmaGuillermo; 
     if (datos.perito === 'BRIAN MOREIRA') firmaImgSrc = firmaCompanero;
+    if (datos.perito === 'RAFAEL ROBERTO ORDOÑEZ RAMALLO') firmaImgSrc = firmaCompanero;
 
     const imgFirma = new Image(); imgFirma.src = firmaImgSrc; 
     await new Promise((resolve) => {
@@ -1188,7 +1194,12 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-              {listaInventarios.filter(inv => inv.placa?.toLowerCase().includes(busquedaInv.toLowerCase())).map(inv => (
+  {listaInventarios.filter(inv => {
+    const coincidePlaca = inv.placa?.toLowerCase().includes(busquedaInv.toLowerCase());
+    const esAdmin = puedeVerDashboard(session.user.email);
+    const esDueño = inv.perito === asignarPerito(session.user.email);
+    return coincidePlaca && (esAdmin || esDueño);
+  }).map(inv => (
                 <div key={inv.id} style={{...styles.card, borderLeft: '5px solid #10b981', padding: '20px', cursor: 'pointer'}} onClick={() => setInventarioSeleccionado(inv)}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#005b96', margin: 0 }}>{inv.placa}</h3>
@@ -1537,9 +1548,14 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '15px', marginBottom: '30px' }}>
-                    {fotosInventario.map((foto, index) => (
+                                        {fotosInventario.map((foto, index) => (
                       <div key={index} style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
-                        <img src={foto.url} alt="foto" style={{ width: '100%', height: '100px', objectFit: 'cover', borderRadius: '6px', marginBottom: '10px' }} />
+                        <img 
+                          src={foto.url} 
+                          alt="foto" 
+                          onClick={() => setFotoSeleccionada(foto.url)}
+                          style={{ width: '100%', height: '100px', objectFit: 'cover', borderRadius: '6px', marginBottom: '10px', cursor: 'pointer' }} 
+                        />
                         
                         <select 
                           style={{ width: '100%', padding: '8px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1', background: 'white', fontWeight: 'bold', color: '#0f172a' }} 
@@ -1598,17 +1614,9 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
         {vista === 'formulario' && (
           <div>
             <button style={{...styles.btnOutline, marginBottom: '20px', padding: '10px'}} onClick={() => setVista('inicio')}><FaArrowLeft /> Volver al Inicio</button>
-            <div style={{ ...styles.card, border: '2px dashed #005b96', backgroundColor: '#f0f8ff', marginBottom: '20px' }}>
-              <h2 style={styles.cardTitle}><FaFileAlt /> Proforma del Taller</h2>
-              <p style={{fontSize: '13px', color: '#64748b', marginBottom: '15px'}}>Sube el PDF o foto de la proforma. La IA extraerá los datos automáticamente.</p>
-              <div {...getRootPropsProforma()} style={{ textAlign: 'center', cursor: 'pointer', padding: '20px' }}>
-                <input {...getInputPropsProforma()} />
-                <button style={{...styles.btnPrimary, backgroundColor: '#8b5cf6'}} type="button" disabled={procesandoOCR}>
-                  {procesandoOCR ? '⏳ Analizando con IA...' : <><FaMagic /> Subir y Escanear Proforma</>}
-                </button>
-              </div>
-            </div>
+            
 
+                        {/* 1. PRIMERO LOS DATOS DEL VEHÍCULO */}
             <div style={styles.card}>
               <h2 style={styles.cardTitle}><FaClipboardList /> Datos del Vehículo</h2>
               <div style={styles.formGrid} className="form-grid">
@@ -1618,6 +1626,33 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
                 <div style={styles.formGroup}><label style={styles.formLabel}>Marca</label><input style={styles.formInput} placeholder="Ej: Toyota" list="lista-marcas" value={nuevaInspeccion.marca} onChange={e => setNuevaInspeccion({...nuevaInspeccion, marca: e.target.value.toUpperCase()})} /><datalist id="lista-marcas">{listaMarcas.map(m => (<option key={m} value={m} />))}</datalist></div>
                 <div style={styles.formGroup}><label style={styles.formLabel}>Modelo</label><input style={styles.formInput} placeholder="Ej: Corolla" list="lista-modelos" value={nuevaInspeccion.modelo} onChange={e => setNuevaInspeccion({...nuevaInspeccion, modelo: e.target.value.toUpperCase()})} /><datalist id="lista-modelos">{listaModelos.map(m => (<option key={m} value={m} />))}</datalist></div>
                 <div style={styles.formGroup}><label style={styles.formLabel}>Tipo</label><input style={styles.formInput} placeholder="Ej: Sedan" list="lista-tipos" value={nuevaInspeccion.tipoVehiculo} onChange={e => setNuevaInspeccion({...nuevaInspeccion, tipoVehiculo: e.target.value.toUpperCase()})} /><datalist id="lista-tipos">{listaTipos.map(t => (<option key={t} value={t} />))}</datalist></div>
+              </div>
+            </div>
+
+            {/* 2. DESPUÉS EL LECTOR DE PROFORMA CON BOTÓN ELEGANTE */}
+            <div style={{ ...styles.card, border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                <FaMagic style={{ color: '#8b5cf6', fontSize: '20px' }} />
+                <h3 style={{ margin: 0, color: '#0f172a', fontSize: '18px' }}>Lectura Automática de Proforma (Opcional)</h3>
+              </div>
+              <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '15px' }}>
+                Sube el PDF o foto de la proforma del taller y la IA extraerá los ítems automáticamente.
+              </p>
+              <div {...getRootPropsProforma()} style={{ display: 'inline-block', cursor: 'pointer' }}>
+                <input {...getInputPropsProforma()} />
+                <button 
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', 
+                    backgroundColor: procesandoOCR ? '#e2e8f0' : '#ffffff', 
+                    color: procesandoOCR ? '#94a3b8' : '#8b5cf6', 
+                    border: '1px solid #8b5cf6', borderRadius: '8px', fontWeight: '600', cursor: procesandoOCR ? 'wait' : 'pointer',
+                    transition: 'all 0.2s'
+                  }} 
+                  type="button" 
+                  disabled={procesandoOCR}
+                >
+                  {procesandoOCR ? '⏳ Analizando con IA...' : <><FaFileAlt /> Escanear Proforma</>}
+                </button>
               </div>
             </div>
 
@@ -1727,6 +1762,11 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
                   </div>
                   <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '5px' }}>Taller: {insp.taller}</p>
                   <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>Proforma: Bs {insp.proforma} | Diag: Bs {insp.diagnostico}</p>
+                                    <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>Proforma: Bs {insp.proforma} | Diag: Bs {insp.diagnostico}</p>
+                  
+                  
+
+                
                   <p style={{ color: '#94a3b8', fontSize: '12px', marginTop: '15px', textAlign: 'right', fontWeight: 'bold' }}>Clic para ver detalle →</p>
                 </div>
               ))}
@@ -1750,33 +1790,80 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
                 <div><strong>Total Proforma:</strong> Bs {inspeccionSeleccionada.proforma}</div>
                 <div><strong>Total Diagnóstico:</strong> Bs {inspeccionSeleccionada.diagnostico}</div>
               </div>
-              <h3 style={{fontSize: '16px', color: '#004b7a', marginBottom: '10px'}}>Mano de Obra</h3>
+                            <h3 style={{fontSize: '16px', color: '#004b7a', marginBottom: '10px'}}>Mano de Obra</h3>
               <table style={styles.previewTable}>
-                <thead><tr><th style={styles.previewTh}>Trabajo</th><th style={styles.previewTh}>P. Proforma</th><th style={styles.previewTh}>Acción</th><th style={styles.previewTh}>P. Aprobado</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th style={styles.previewTh}>Trabajo</th>
+                    <th style={styles.previewTh}>P. Proforma</th>
+                    <th style={styles.previewTh}>Acción</th>
+                    <th style={styles.previewTh}>P. Aprobado</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {Array.isArray(inspeccionSeleccionada.manoObra) && inspeccionSeleccionada.manoObra.map((m, i) => (
-                    <tr key={i}><td style={styles.previewTd}>{m.nombre}</td><td style={styles.previewTd}>Bs {m.precioOriginal}</td><td style={styles.previewTd}>{m.accion}</td><td style={styles.previewTd}>Bs {m.precioAprobado}</td></tr>
-                  ))}
+                  {(() => {
+                    const listaManoObra = typeof inspeccionSeleccionada.manoObra === 'string' 
+                      ? JSON.parse(inspeccionSeleccionada.manoObra) 
+                      : inspeccionSeleccionada.manoObra;
+
+                    if (Array.isArray(listaManoObra) && listaManoObra.length > 0) {
+                      return listaManoObra.map((m, i) => (
+                        <tr key={i}>
+                          <td style={styles.previewTd}>{m.nombre || '-'}</td>
+                          <td style={styles.previewTd}>Bs {m.precioOriginal || 0}</td>
+                          <td style={styles.previewTd}>{m.accion || '-'}</td>
+                          <td style={styles.previewTd}>Bs {m.precioAprobado || 0}</td>
+                        </tr>
+                      ));
+                    }
+                    return <tr><td colSpan="4" style={{...styles.previewTd, textAlign: 'center', color: '#94a3b8'}}>No hay mano de obra registrada.</td></tr>;
+                  })()}
                 </tbody>
               </table>
-              <h3 style={{fontSize: '16px', color: '#004b7a', marginTop: '30px', marginBottom: '10px'}}>Repuestos</h3>
+                            <h3 style={{fontSize: '16px', color: '#004b7a', marginTop: '30px', marginBottom: '10px'}}>Repuestos</h3>
               <table style={styles.previewTable}>
-                <thead><tr><th style={styles.previewTh}>Pieza</th><th style={styles.previewTh}>P. Proforma</th><th style={styles.previewTh}>Acción</th><th style={styles.previewTh}>Desc.</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th style={styles.previewTh}>Pieza</th>
+                    <th style={styles.previewTh}>P. Proforma</th>
+                    <th style={styles.previewTh}>Acción</th>
+                    <th style={styles.previewTh}>Desc.</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {Array.isArray(inspeccionSeleccionada.repuestos) && inspeccionSeleccionada.repuestos.map((r, i) => (
-                    <tr key={i}><td style={styles.previewTd}>{r.nombre}</td><td style={styles.previewTd}>{r.precioOriginal ? `Bs ${r.precioOriginal}` : 'S/P'}</td><td style={styles.previewTd}>{r.accion}</td><td style={styles.previewTd}>{r.descuento ? `-${r.descuento}%` : '-'}</td></tr>
-                  ))}
+                  {(() => {
+                    const listaRepuestos = typeof inspeccionSeleccionada.repuestos === 'string' 
+                      ? JSON.parse(inspeccionSeleccionada.repuestos) 
+                      : inspeccionSeleccionada.repuestos;
+
+                    if (Array.isArray(listaRepuestos) && listaRepuestos.length > 0) {
+                      return listaRepuestos.map((r, i) => (
+                        <tr key={i}>
+                          <td style={styles.previewTd}>{r.nombre || '-'}</td>
+                          <td style={styles.previewTd}>{r.precioOriginal ? `Bs ${r.precioOriginal}` : 'S/P'}</td>
+                          <td style={styles.previewTd}>{r.accion || '-'}</td>
+                          <td style={styles.previewTd}>{r.descuento ? `-${r.descuento}%` : '-'}</td>
+                        </tr>
+                      ));
+                    }
+                    return <tr><td colSpan="4" style={{...styles.previewTd, textAlign: 'center', color: '#94a3b8'}}>No hay repuestos registrados.</td></tr>;
+                  })()}
                 </tbody>
               </table>
               <h3 style={{fontSize: '16px', color: '#004b7a', marginTop: '30px', marginBottom: '10px'}}>Observaciones</h3>
               <p style={{background: '#f8fafc', padding: '15px', borderRadius: '8px', fontSize: '14px'}}>{inspeccionSeleccionada.observaciones_generales || 'Sin observaciones.'}</p>
-              {inspeccionSeleccionada.proforma_pdf && (
-                <div style={{ marginTop: '20px' }}>
+                            <div style={{ marginTop: '20px', display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
+                {inspeccionSeleccionada.proforma_pdf && (
                   <button style={{...styles.btnPrimary, backgroundColor: '#475569'}} onClick={() => { setProformaUrl(inspeccionSeleccionada.proforma_pdf); setMostrarVisor(true); }}>
                     <FaFileAlt /> Ver Proforma Original
                   </button>
-                </div>
-              )}
+                )}
+                                {inspeccionSeleccionada.fotos && inspeccionSeleccionada.fotos.length > 0 && (
+                  <button style={{...styles.btnPrimary, backgroundColor: '#f59e0b'}} onClick={() => { setGaleriaFotos(inspeccionSeleccionada.fotos); }}>
+                    <FaCamera /> Ver Galería de Fotos
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1811,20 +1898,95 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
         </div>
       )}
 
-      {mostrarVisor && proformaUrl && (
+                  {mostrarVisor && proformaUrl && (
         <div style={styles.visorModal} onClick={() => setMostrarVisor(false)}>
           <div style={styles.visorContenido} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
               <h3 style={{ margin: 0, color: '#004b7a' }}>Visor de Proforma</h3>
               <button style={{ ...styles.btnDanger, padding: '8px 15px' }} onClick={() => setMostrarVisor(false)}>Cerrar</button>
             </div>
-            {tipoArchivo === 'application/pdf' || proformaUrl.includes('.pdf') ? (
-              <iframe src={proformaUrl} style={styles.visorFrame} title="Proforma PDF" />
-            ) : (
-              <div style={{ flex: 1, overflow: 'auto', textAlign: 'center' }}>
-                <img src={proformaUrl} alt="Proforma" style={{ maxWidth: '100%', borderRadius: '8px' }} />
-              </div>
-            )}
+            
+            {/* AQUÍ ESTÁ LA MAGIA DEL ZOOM */}
+            <div style={{ flex: 1, overflow: 'hidden', borderRadius: '8px', backgroundColor: '#f1f5f9' }}>
+              <TransformWrapper
+  initialScale={1}
+  minScale={0.5}
+  maxScale={4}
+  centerOnInit={true}
+  wheel={{
+    step: 0.005, // <--- ESTO ES LO QUE HACE EL ZOOM SUAVE
+    smoothStep: 0.005, // <--- SUAVIZA EL MOVIMIENTO
+  }}
+  pinch={{ step: 5 }}
+>
+                <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }} contentStyle={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  {tipoArchivo === 'application/pdf' || proformaUrl.includes('.pdf') ? (
+                    <iframe src={proformaUrl} style={{ width: '100%', height: '100%', border: 'none' }} title="Proforma PDF" />
+                  ) : (
+                    <img src={proformaUrl} alt="Proforma" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                  )}
+                </TransformComponent>
+              </TransformWrapper>
+            </div>
+          </div>
+        </div>
+      )}
+            {/* VENTANA DE GALERÍA (CUADRÍCULA) */}
+      {galeriaFotos && (
+        <div style={styles.visorModal} onClick={() => setGaleriaFotos(null)}>
+          <div style={styles.visorContenido} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+              <h3 style={{ margin: 0, color: '#004b7a' }}>Galería de Fotos</h3>
+              <button style={{ ...styles.btnDanger, padding: '8px 15px' }} onClick={() => setGaleriaFotos(null)}>Cerrar</button>
+            </div>
+            
+            <div style={{ flex: 1, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '15px', padding: '10px' }}>
+              {galeriaFotos.map((foto, i) => (
+                <div 
+                  key={i} 
+                  style={{ cursor: 'pointer' }} 
+                  onClick={() => { 
+                    setFotoSeleccionada(foto.url); // Abre la foto grande con zoom
+                         
+                  }}
+                >
+                  <img 
+                    src={foto.url} 
+                    alt="foto" 
+                    style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #cbd5e1' }} 
+                  />
+                  <p style={{ textAlign: 'center', fontSize: '12px', marginTop: '5px', color: '#64748b', fontWeight: 'bold' }}>
+                    {foto.itemVinculado || foto.nombre || 'Sin nombre'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+            {/* NUEVO MODAL DE ZOOM PARA FOTOS */}
+      {fotoSeleccionada && (
+        <div style={{...styles.visorModal, zIndex: 3000}} onClick={() => setFotoSeleccionada(null)}>
+          <div style={styles.visorContenido} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <h3 style={{ margin: 0, color: '#004b7a' }}>Visor de Foto</h3>
+              <button style={{ ...styles.btnDanger, padding: '8px 15px' }} onClick={() => setFotoSeleccionada(null)}>Cerrar</button>
+            </div>
+            
+                                   <div style={{ flex: 1, overflow: 'hidden', borderRadius: '8px', backgroundColor: '#f1f5f9' }}>
+              <TransformWrapper
+                initialScale={1}
+                minScale={0.5}
+                maxScale={4}
+                centerOnInit={true}
+                wheel={{ step: 0.01 }}
+                panning={{ velocityDisabled: true }}
+              >
+                <TransformComponent wrapperStyle={{ width: '100%', height: '100%', cursor: 'grab' }} contentStyle={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  <img src={fotoSeleccionada} alt="Zoom" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                </TransformComponent>
+              </TransformWrapper>
+            </div>s
           </div>
         </div>
       )}
@@ -1855,7 +2017,14 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '10px' }}>
               {inventarioSeleccionado.fotos && inventarioSeleccionado.fotos.map((foto, index) => (
                 <div key={index} style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
-                  <img src={foto.url} alt={foto.nombre} style={{ width: '100%', height: '80px', objectFit: 'cover' }} />
+                                                      <img 
+                    src={foto.url} 
+                    alt={foto.nombre} 
+                                        onClick={() => {
+                      setGaleriaFotos(inventarioSeleccionado.fotos);
+                    }}
+                    style={{ width: '100%', height: '80px', objectFit: 'cover', cursor: 'pointer' }} 
+                  />
                   <p style={{ margin: 0, padding: '5px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold', color: '#475569' }}>{foto.nombre}</p>
                 </div>
               ))}
