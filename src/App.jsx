@@ -718,7 +718,13 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
         autoTable(doc, { startY: doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 65, margin: { left: 14, right: 14 }, head: [['Pieza / Repuesto', 'P. Original', 'Acción', 'Desc.', 'Observación']], body: tableRepuestos, styles: { fontSize: 8 }, headStyles: { fillColor: [0, 166, 80] } }); 
       }
 
-      let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 65;
+            let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 65;
+      
+      // VERIFICAMOS SI CABE EL CUADRO DE TOTALES, SI NO, NUEVA PÁGINA
+      if (finalY + 50 > pageHeight - 20) {
+        doc.addPage();
+        finalY = 30;
+      }
       
       doc.setDrawColor(0, 51, 102); doc.rect(14, finalY, pageWidth - 28, 35); doc.setFontSize(10);
       doc.text(`Total Proforma Original: Bs ${totalProforma.toFixed(2)}`, 18, finalY + 8); 
@@ -733,9 +739,19 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
       doc.setTextColor(0, 0, 0); doc.setFontSize(10); 
       doc.text("OBSERVACIONES GENERALES:", 14, finalY + 48);
       const splitObs = doc.splitTextToSize((datos.observaciones_generales || 'NINGUNA').toUpperCase(), pageWidth - 28); 
-      doc.text(splitObs, 14, finalY + 55);
+      
+      // VERIFICAMOS SI CABEN LAS OBSERVACIONES Y LA FIRMA
+      if (finalY + 55 + (splitObs.length * 5) + 30 > pageHeight - 20) {
+        doc.addPage();
+        doc.text("OBSERVACIONES GENERALES:", 14, 35);
+        doc.text(splitObs, 14, 42);
+        finalY = 42 + (splitObs.length * 5); 
+      } else {
+        doc.text(splitObs, 14, finalY + 55);
+        finalY = finalY + 55 + (splitObs.length * 5);
+      }
 
-      let firmaY = finalY + 55 + (splitObs.length * 5) + 10; 
+      let firmaY = finalY + 15; ; 
       if (firmaY > 250) firmaY = 250;
       
            let firmaImgSrc = firmaGuillermo; 
