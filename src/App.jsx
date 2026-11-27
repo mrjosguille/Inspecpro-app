@@ -683,11 +683,40 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
       doc.text(`TALLER: ${(datos.taller || '').toUpperCase()}`, col2, 55);
       doc.text(`FECHA: ${new Date().toLocaleDateString()}`, col4, 55);
 
-      const tableManoObra = datos.manoObra.map(m => [(m.nombre || '').toUpperCase(), m.precioOriginal ? `Bs ${m.precioOriginal}` : '-', (m.accion || '').toUpperCase(), m.accion === 'RECHAZADO' ? 'Bs 0' : `Bs ${m.precioAprobado || 0}`, m.observacion ? m.observacion.toUpperCase() : '-']);
-      if (tableManoObra.length > 0) { autoTable(doc, { startY: 65, margin: { left: 14, right: 14 }, head: [['Mano de Obra', 'P. Original', 'Acción', 'P. Aprobado', 'Observación']], body: tableManoObra, styles: { fontSize: 8 }, headStyles: { fillColor: [0, 51, 102] } }); }
+            // --- MAGIA PARA QUE NO FALLE EL PDF SI LOS DATOS ESTÁN EN FORMATO VIEJO ---
+      let listaManoObraSegura = [];
+      try {
+        listaManoObraSegura = typeof datos.manoObra === 'string' ? JSON.parse(datos.manoObra) : datos.manoObra;
+      } catch (e) { listaManoObraSegura = []; }
 
-      const tableRepuestos = datos.repuestos.map(r => [(r.nombre || '').toUpperCase(), r.precioOriginal ? `Bs ${r.precioOriginal}` : 'S/P', (r.accion || '').toUpperCase(), r.descuento ? `-${r.descuento}%` : '-', r.observacion ? r.observacion.toUpperCase() : '-']);
-      if (tableRepuestos.length > 0) { autoTable(doc, { startY: doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 65, margin: { left: 14, right: 14 }, head: [['Pieza / Repuesto', 'P. Original', 'Acción', 'Desc.', 'Observación']], body: tableRepuestos, styles: { fontSize: 8 }, headStyles: { fillColor: [0, 166, 80] } }); }
+      const tableManoObra = Array.isArray(listaManoObraSegura) ? listaManoObraSegura.map(m => [
+        (m.nombre || '').toUpperCase(), 
+        m.precioOriginal ? `Bs ${m.precioOriginal}` : '-', 
+        (m.accion || '').toUpperCase(), 
+        m.accion === 'RECHAZADO' ? 'Bs 0' : `Bs ${m.precioAprobado || 0}`, 
+        m.observacion ? m.observacion.toUpperCase() : '-'
+      ]) : [];
+
+      if (tableManoObra.length > 0) { 
+        autoTable(doc, { startY: 65, margin: { left: 14, right: 14 }, head: [['Mano de Obra', 'P. Original', 'Acción', 'P. Aprobado', 'Observación']], body: tableManoObra, styles: { fontSize: 8 }, headStyles: { fillColor: [0, 51, 102] } }); 
+      }
+
+      let listaRepuestosSegura = [];
+      try {
+        listaRepuestosSegura = typeof datos.repuestos === 'string' ? JSON.parse(datos.repuestos) : datos.repuestos;
+      } catch (e) { listaRepuestosSegura = []; }
+
+      const tableRepuestos = Array.isArray(listaRepuestosSegura) ? listaRepuestosSegura.map(r => [
+        (r.nombre || '').toUpperCase(), 
+        r.precioOriginal ? `Bs ${r.precioOriginal}` : 'S/P', 
+        (r.accion || '').toUpperCase(), 
+        r.descuento ? `-${r.descuento}%` : '-', 
+        r.observacion ? r.observacion.toUpperCase() : '-'
+      ]) : [];
+
+      if (tableRepuestos.length > 0) { 
+        autoTable(doc, { startY: doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 65, margin: { left: 14, right: 14 }, head: [['Pieza / Repuesto', 'P. Original', 'Acción', 'Desc.', 'Observación']], body: tableRepuestos, styles: { fontSize: 8 }, headStyles: { fillColor: [0, 166, 80] } }); 
+      }
 
       let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 65;
       
