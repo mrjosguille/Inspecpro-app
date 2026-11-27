@@ -30,14 +30,16 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
-  
-  const [vista, setVista] = useState('inicio'); 
+    const [vista, setVista] = useState('inicio'); 
+    const [filtroFecha, setFiltroFecha] = useState('Todo');
+  const [filtroPerito, setFiltroPerito] = useState('Todos');
     const [menuInspeccionesAbierto, setMenuInspeccionesAbierto] = useState(false);
   const [inspecciones, setInspecciones] = useState([]);
   const [inspeccionSeleccionada, setInspeccionSeleccionada] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [cargando, setCargando] = useState(false);  
   const [generandoPDFInv, setGenerandoPDFInv] = useState(false);
+     const [peritoHistorial, setPeritoHistorial] = useState('Todos');
   
   // ESTADOS PARA EL OCR
   const [procesandoOCR, setProcesandoOCR] = useState(false);
@@ -205,7 +207,11 @@ export default function App() {
     const puedeVerDashboard = (emailUsuario) => {
     if (!emailUsuario) return false;
     const emailLower = emailUsuario.toLowerCase();
-    return emailLower === 'guillermoim@alianzaseguros.com' || emailLower === 'cristinam@alianzaseguros.com';
+    return emailLower === 'guillermoin@alianzaseguros.com' || emailLower === 'cristinam@alianzaseguros.com';
+  };
+    const esJefa = (emailUsuario) => {
+    if (!emailUsuario) return false;
+    return emailUsuario.toLowerCase() === 'cristinam@alianzaseguros.com';
   };
 
   useEffect(() => {
@@ -933,19 +939,63 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
     doc.save(`Inventario ${datos.placa}.pdf`);
   };
 
-  const inspeccionesFiltradas = inspecciones.filter(insp => {
+              const inspeccionesFiltradas = inspecciones.filter(insp => {
     if (!session) return false;
+    
     const esAdmin = puedeVerDashboard(session.user.email);
     const esDueño = insp.perito === asignarPerito(session.user.email);
     const tienePermiso = esAdmin || esDueño;
     const coincideBusqueda = 
       insp.placa?.toLowerCase().includes(busqueda.toLowerCase()) || 
       insp.tramite?.toLowerCase().includes(busqueda.toLowerCase());
-    return tienePermiso && coincideBusqueda;
+
+    let coincideFecha = true;
+    if (filtroFecha !== 'Todo' && insp.created_at) {
+      const fechaInsp = new Date(insp.created_at);
+      const hoy = new Date();
+      const diferenciaDias = (hoy - fechaInsp) / (1000 * 60 * 60 * 24);
+      if (filtroFecha === 'Semana') coincideFecha = diferenciaDias <= 7;
+      if (filtroFecha === 'Mes') coincideFecha = diferenciaDias <= 30;
+      if (filtroFecha === 'Trimestre') coincideFecha = diferenciaDias <= 90;
+      if (filtroFecha === 'Semestre') coincideFecha = diferenciaDias <= 180;
+      if (filtroFecha === 'Anual') coincideFecha = diferenciaDias <= 365;
+    }
+
+    let coincidePerito = true;
+    if (vista !== 'dashboard' && peritoHistorial !== 'Todos') {
+      coincidePerito = insp.perito === peritoHistorial;
+    }
+
+    return tienePermiso && coincideBusqueda && coincideFecha && coincidePerito;
   });
 
-  const totalAhorroGlobal = inspecciones.reduce((sum, insp) => sum + (Number(insp.ahorro) || 0), 0);
-  const ahorroPorTaller = inspecciones.reduce((acc, insp) => {
+  const inspeccionesDashboard = inspecciones.filter(insp => {
+    if (!session) return false;
+    
+    let coincidePerito = true;
+    if (filtroPerito !== 'Todos') {
+      coincidePerito = insp.perito === filtroPerito;
+    }
+
+    let coincideFecha = true;
+    if (filtroFecha !== 'Todo' && insp.created_at) {
+      const fechaInsp = new Date(insp.created_at);
+      const hoy = new Date();
+      const diferenciaDias = (hoy - fechaInsp) / (1000 * 60 * 60 * 24);
+      if (filtroFecha === 'Semana') coincideFecha = diferenciaDias <= 7;
+      if (filtroFecha === 'Mes') coincideFecha = diferenciaDias <= 30;
+      if (filtroFecha === 'Trimestre') coincideFecha = diferenciaDias <= 90;
+      if (filtroFecha === 'Semestre') coincideFecha = diferenciaDias <= 180;
+      if (filtroFecha === 'Anual') coincideFecha = diferenciaDias <= 365;
+    }
+
+    return coincidePerito && coincideFecha;
+  });
+
+  
+const totalInspeccionesFiltradas = inspeccionesDashboard.length;
+      const totalAhorroGlobal = inspeccionesDashboard.reduce((sum, insp) => sum + (Number(insp.ahorro) || 0), 0);
+  const ahorroPorTaller = inspeccionesDashboard.reduce((acc, insp) => {
     const taller = insp.taller || 'SIN TALLER';
     if (!acc[taller]) acc[taller] = { nombre: taller, ahorro: 0, inspecciones: 0 };
     acc[taller].ahorro += Number(insp.ahorro) || 0;
@@ -1038,7 +1088,7 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
               style={{...styles.navLink, background: (vista === 'historial' || vista === 'formulario') ? 'rgba(255,255,255,0.15)' : 'transparent', cursor: 'pointer' }}
               onClick={() => setMenuInspeccionesAbierto(!menuInspeccionesAbierto)}
             >
-              Inspecciones
+                            Historial
             </span>
 
             {menuInspeccionesAbierto && (
@@ -1049,17 +1099,21 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
                 >
                   Ver Listado
                 </span>
-                <span 
-                  style={{ color: '#005b96', padding: '12px 16px', display: 'block', cursor: 'pointer', fontWeight: 'bold' }} 
-                  onClick={() => { setVista('formulario'); setMenuInspeccionesAbierto(false); }}
-                >
-                  Nueva Inspección
-                </span>
+                                {!esJefa(session?.user?.email) && (
+                  <span 
+                    style={{ color: '#005b96', padding: '12px 16px', display: 'block', cursor: 'pointer', fontWeight: 'bold' }} 
+                    onClick={() => { setVista('formulario'); setMenuInspeccionesAbierto(false); }}
+                  >
+                    Nueva Inspección
+                  </span>
+                )}
               </div>
             )}
           </div>
 
-                    <span style={{...styles.navLink, background: vista === 'inventarios' ? 'rgba(255,255,255,0.15)' : 'transparent'}} onClick={() => { setVista('inventarios'); setVistaInventarios('lista'); setMenuInspeccionesAbierto(false); }}>Inventarios</span>
+                                        {!esJefa(session?.user?.email) && (
+                      <span style={{...styles.navLink, background: vista === 'inventarios' ? 'rgba(255,255,255,0.15)' : 'transparent'}} onClick={() => { setVista('inventarios'); setVistaInventarios('lista'); setMenuInspeccionesAbierto(false); }}>Inventarios</span>
+                    )}
           
           {puedeVerDashboard(session?.user?.email) && (
             <span style={{...styles.navLink, background: vista === 'dashboard' ? 'rgba(255,255,255,0.15)' : 'transparent'}} onClick={() => setVista('dashboard')}>Dashboard</span>
@@ -1073,11 +1127,41 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
       <div style={styles.container} className="container">
         {vista === 'dashboard' && puedeVerDashboard(session?.user?.email) && (
           <div>
-            <h2 style={{...styles.heroTitle, fontSize: '28px', marginBottom: '30px'}}>Dashboard de Informes</h2>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', flexWrap: 'wrap', gap: '10px' }}>
+              <h2 style={{...styles.heroTitle, fontSize: '28px', margin: 0}}>Dashboard de Informes</h2>
+              
+                            {esJefa(session?.user?.email) && (
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <select 
+                    style={{...styles.formInput, width: 'auto', fontWeight: 'bold'}} 
+                    value={filtroFecha} 
+                    onChange={(e) => setFiltroFecha(e.target.value)}
+                  >
+                    <option value="Todo">Histórico (Todo)</option>
+                    <option value="Semana">Esta Semana</option>
+                    <option value="Mes">Este Mes</option>
+                    <option value="Trimestre">Este Trimestre</option>
+                    <option value="Semestre">Este Semestre</option>
+                    <option value="Anual">Este Año</option>
+                  </select>
+
+                  <select 
+                    style={{...styles.formInput, width: 'auto', fontWeight: 'bold'}} 
+                    value={filtroPerito} 
+                    onChange={(e) => setFiltroPerito(e.target.value)}
+                  >
+                    <option value="Todos">Todos los Peritos</option>
+                    <option value="GUILLERMO ILLESCAS">Guillermo (Scz)</option>
+                    <option value="RAFAEL ROBERTO ORDOÑEZ RAMALLO">Rafael (La Paz)</option>
+                    <option value="BRIAN MOREIRA">Brian (Scz)</option>
+                  </select>
+                </div>
+              )}
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-              <div style={styles.kpiCard}>
+                            <div style={styles.kpiCard}>
                 <div style={styles.kpiLabel}>Total Inspecciones</div>
-                <div style={styles.kpiValue}>{inspecciones.length}</div>
+                <div style={styles.kpiValue}>{totalInspeccionesFiltradas}</div>
               </div>
               <div style={styles.kpiCard}>
                 <div style={styles.kpiLabel}>Ajuste Total Generado</div>
@@ -1127,8 +1211,12 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
             <div>
               <h1 style={styles.heroTitle}>Gestión de Inspecciones y Control de Costos</h1>
               <p style={styles.heroText}>Elaboración de diagnósticos, ajuste de costos y reportes de inspecciones.</p>
-              <div style={{ display: 'flex', gap: '15px' }}>
-                <button style={styles.btnPrimary} onClick={() => setVista('formulario')}><FaPlus /> NUEVA INSPECCIÓN</button>
+                            <div style={{ display: 'flex', gap: '15px' }}>
+                
+                                  {!esJefa(session?.user?.email) && (
+                  <button style={styles.btnPrimary} onClick={() => setVista('formulario')}><FaPlus /> NUEVA INSPECCIÓN</button>
+                )}
+                
                 <button style={styles.btnOutline} onClick={() => { setVista('historial'); setInspeccionSeleccionada(null); }}><FaHistory /> HISTORIAL</button>
               </div>
             </div>
@@ -1151,7 +1239,10 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
               
               <div style={{ flex: 1, minWidth: '250px' }}>
                 <h3 style={{ fontSize: '24px', color: '#0f172a', margin: '0 0 5px 0' }}>{nuevaInspeccion.perito}</h3>
-                <p style={{ color: '#64748b', margin: '0 0 5px 0', fontSize: '15px' }}><FaUserTie style={{marginRight: '5px'}}/> Perito / Asistente de Inspección</p>
+                                <p style={{ color: '#64748b', margin: '0 0 5px 0', fontSize: '15px' }}>
+                  <FaUserTie style={{marginRight: '5px'}}/> 
+                  {esJefa(session?.user?.email) ? 'Sub. Gerente Nal. De Atencion Al Cliente' : 'Perito / Asistente de Inspección'}
+                </p>
                 <p style={{ color: '#64748b', margin: 0, fontSize: '15px' }}>{session.user.email}</p>
               </div>
 
@@ -1162,21 +1253,25 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
               </div>
             </div>
 
-            <h3 style={{ fontSize: '18px', color: '#004b7a', marginBottom: '15px', marginTop: '30px' }}>Mis Estadísticas</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
-              <div style={styles.kpiCard}>
-                <div style={styles.kpiLabel}>Mis Inspecciones</div>
-                <div style={styles.kpiValue}>
-                  {inspecciones.filter(i => i.perito === nuevaInspeccion.perito).length}
+                        {!esJefa(session?.user?.email) && (
+              <>
+                <h3 style={{ fontSize: '18px', color: '#004b7a', marginBottom: '15px', marginTop: '30px' }}>Mis Estadísticas</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
+                  <div style={styles.kpiCard}>
+                    <div style={styles.kpiLabel}>Mis Inspecciones</div>
+                    <div style={styles.kpiValue}>
+                      {inspecciones.filter(i => i.perito === nuevaInspeccion.perito).length}
+                    </div>
+                  </div>
+                  <div style={styles.kpiCard}>
+                    <div style={styles.kpiLabel}>Ajuste Generado</div>
+                    <div style={{...styles.kpiValue, color: '#10b981'}}>
+                      Bs {inspecciones.filter(i => i.perito === nuevaInspeccion.perito).reduce((sum, i) => sum + (Number(i.ahorro) || 0), 0).toLocaleString()}
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div style={styles.kpiCard}>
-                <div style={styles.kpiLabel}>Ajuste Generado</div>
-                <div style={{...styles.kpiValue, color: '#10b981'}}>
-                  Bs {inspecciones.filter(i => i.perito === nuevaInspeccion.perito).reduce((sum, i) => sum + (Number(i.ahorro) || 0), 0).toLocaleString()}
-                </div>
-              </div>
-            </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1745,24 +1840,48 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
           </div>
         )}
 
-        {session && vista === 'historial' && !inspeccionSeleccionada && (
+                {session && vista === 'historial' && !inspeccionSeleccionada && (
           <div>
-            <h2 style={{...styles.heroTitle, fontSize: '28px', marginBottom: '20px'}}>Listado de Inspecciones</h2>
-            <div style={styles.searchBar}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h2 style={{...styles.heroTitle, fontSize: '28px', margin: 0}}>Historial de Inspecciones</h2>
+            </div>
+
+            {/* SI ES JEFA, LE PEDIMOS QUE ELIJA UN PERITO PRIMERO */}
+                        {esJefa(session?.user?.email) && peritoHistorial === 'Todos' && busqueda === '' ? (
+              <div style={styles.card}>
+                <h3 style={{ color: '#004b7a', marginBottom: '20px' }}>Seleccione un Inspector para ver su trabajo:</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px' }}>
+                                   <button style={styles.btnPrimary} onClick={() => setPeritoHistorial('GUILLERMO ILLESCAS')}><FaUserTie /> Guillermo Illescas</button>
+                  <button style={styles.btnPrimary} onClick={() => setPeritoHistorial('RAFAEL ROBERTO ORDOÑEZ RAMALLO')}><FaUserTie /> Rafael Ordoñez</button>
+                  <button style={styles.btnPrimary} onClick={() => setPeritoHistorial('BRIAN MOREIRA')}><FaUserTie /> Brian Moreira</button>
+                  <button style={styles.btnPrimary} onClick={() => { setPeritoHistorial('Todos'); setBusqueda(''); }}><FaClipboardList /> Ver Todos</button>
+                </div>
+              </div>
+            ) : (
+              // AQUI VA TU LISTA DE INSPECCIONES DE SIEMPRE (La que ya tienes programada)
+              <>
+                <button style={{...styles.btnOutline, marginBottom: '20px', padding: '10px'}} onClick={() => setPeritoHistorial('Todos')}><FaArrowLeft /> Volver a seleccionar perito</button>
+                <div style={styles.searchBar}>
               <div style={{position: 'relative', flex: 1}}>
                 <FaSearch style={{position: 'absolute', left: '15px', top: '15px', color: '#94a3b8'}} />
                 <input type="text" placeholder="Buscar por Placa o Nº de Trámite..." style={{...styles.formInput, paddingLeft: '40px'}} value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-              {inspeccionesFiltradas.map(insp => (
+                           {inspeccionesFiltradas.filter(insp => {
+                if (esJefa(session?.user?.email) && peritoHistorial !== 'Todos') {
+                  return insp.perito === peritoHistorial;
+                }
+                return true;
+              }).map(insp => (
                 <div key={insp.id} style={{...styles.card, borderLeft: '5px solid #005b96', padding: '20px', cursor: 'pointer', transition: 'transform 0.2s'}} onClick={() => setInspeccionSeleccionada(insp)}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#005b96', margin: 0 }}>{insp.placa}</h3>
                     <span style={{ background: '#dcfce7', color: '#166534', padding: '5px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700' }}>Ajuste: Bs {insp.ahorro}</span>
                   </div>
-                  <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '5px' }}>Taller: {insp.taller}</p>
-                  <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>Proforma: Bs {insp.proforma} | Diag: Bs {insp.diagnostico}</p>
+                                      <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '5px' }}>Taller: {insp.taller}</p>
+                    <p style={{ color: '#005b96', fontSize: '13px', fontWeight: 'bold', marginBottom: '5px' }}>Perito: {insp.perito || 'S/A'}</p>
+                    <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>Proforma: Bs {insp.proforma} | Diag: Bs {insp.diagnostico}</p>
                                     <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>Proforma: Bs {insp.proforma} | Diag: Bs {insp.diagnostico}</p>
                   
                   
@@ -1771,8 +1890,10 @@ REGLAS ESTRICTAS DE EXTRACCIÓN:
                   <p style={{ color: '#94a3b8', fontSize: '12px', marginTop: '15px', textAlign: 'right', fontWeight: 'bold' }}>Clic para ver detalle →</p>
                 </div>
               ))}
-              {inspeccionesFiltradas.length === 0 && <p style={{color: '#64748b'}}>No se encontraron inspecciones con ese criterio.</p>}
+                            {inspeccionesFiltradas.length === 0 && <p style={{color: '#64748b'}}>No se encontraron inspecciones con ese criterio.</p>}
             </div>
+              </>
+            )}
           </div>
         )}
 
